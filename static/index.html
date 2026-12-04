@@ -1,0 +1,788 @@
+<title>Which Bin?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Direction: a printed sorting notice on a curbside bin. Warm paper neutrals, ink for actions,
+     and real bin-lid colors as the only rich color on the page.
+     Layout: one column on phones (bins -> photo -> result); two columns from 880px. */
+  :root {
+    --bg: #f7f4ee;
+    --surface: #fdfbf7;
+    --raised: #efe9df;
+    --ink: #1f1b16;
+    --ink-2: #5e554a;
+    --ink-3: #736a5e;
+    --line: rgba(31, 27, 22, 0.1);
+    --line-strong: rgba(31, 27, 22, 0.2);
+    --action: #1f1b16;
+    --on-action: #fdfbf7;
+    --ok: #e6efe3;
+    --ok-ink: #24502c;
+    --ok-line: rgba(36, 80, 44, 0.24);
+    --warn: #f6ead0;
+    --warn-ink: #6b4708;
+    --warn-line: rgba(107, 71, 8, 0.28);
+    --err: #b3261e;
+    --err-bg: #f8e3df;
+    /* Lid colors, after common curbside schemes */
+    --recycling: #e0a91f;
+    --paper: #2a64a8;
+    --glass: #2f7d5b;
+    --compost: #7a4b2a;
+    --landfill: #3d3a36;
+    --dropoff: #b5432f;
+    --on-recycling: #1f1b16;
+    --on-lid: #fdfbf7;
+    --font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #161513; --surface: #1c1a18; --raised: #262421;
+      --ink: #efe9de; --ink-2: #aaa398; --ink-3: #8f887d;
+      --line: rgba(239, 233, 222, 0.09); --line-strong: rgba(239, 233, 222, 0.18);
+      --action: #efe9de; --on-action: #161513;
+      --ok: #1d2a1e; --ok-ink: #b7d9b4; --ok-line: rgba(183, 217, 180, 0.2);
+      --warn: #2e2516; --warn-ink: #ecd29a; --warn-line: rgba(236, 210, 154, 0.22);
+      --err: #f08c82; --err-bg: #331b18;
+      --recycling: #e8b43a; --paper: #4f8bd0; --glass: #4fa07c; --compost: #a8714a;
+      --landfill: #8d877f; --dropoff: #d8634e;
+      --on-lid: #161513;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161513; --surface: #1c1a18; --raised: #262421;
+    --ink: #efe9de; --ink-2: #aaa398; --ink-3: #8f887d;
+    --line: rgba(239, 233, 222, 0.09); --line-strong: rgba(239, 233, 222, 0.18);
+    --action: #efe9de; --on-action: #161513;
+    --ok: #1d2a1e; --ok-ink: #b7d9b4; --ok-line: rgba(183, 217, 180, 0.2);
+    --warn: #2e2516; --warn-ink: #ecd29a; --warn-line: rgba(236, 210, 154, 0.22);
+    --err: #f08c82; --err-bg: #331b18;
+    --recycling: #e8b43a; --paper: #4f8bd0; --glass: #4fa07c; --compost: #a8714a;
+    --landfill: #8d877f; --dropoff: #d8634e;
+    --on-lid: #161513;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 22px;
+    padding: 0 16px;
+    padding-block: 24px 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .page { width: min(1040px, 100%); margin: 0 auto; }
+
+  /* Header */
+  .masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .mark { width: 28px; height: 28px; flex: none; color: var(--ink); }
+  .wordmark { margin: 0; font-size: 18px; line-height: 1; font-weight: 600; }
+  .lede {
+    margin: 0 0 32px;
+    max-width: 30rem;
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .lede span { color: var(--ink-2); }
+
+  .layout { display: grid; gap: 16px; }
+  .col-right { display: grid; gap: 16px; }
+
+  /* Sections */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .panel-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .step { font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+  .hint { margin: 0 0 16px 24px; color: var(--ink-2); font-size: 14px; line-height: 20px; }
+
+  /* Bin picker */
+  .bins { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+  .bin {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px 1fr 20px;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 150ms var(--ease);
+  }
+  .bin:hover { background: var(--raised); }
+  .bin input { position: absolute; opacity: 0; pointer-events: none; }
+  .bin:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .bin-text { min-width: 0; }
+  .bin-name { display: block; font-weight: 500; }
+  .bin-sub { display: block; color: var(--ink-2); font-size: 13px; line-height: 18px; }
+  .check {
+    width: 20px; height: 20px; border-radius: 6px;
+    border: 1.5px solid var(--line-strong);
+    display: grid; place-items: center;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .check svg { width: 14px; height: 14px; opacity: 0; color: var(--on-action); transition: opacity 150ms var(--ease); }
+  .bin:has(input:checked) .check { background: var(--action); border-color: var(--action); }
+  .bin:has(input:checked) .check svg { opacity: 1; }
+  .bin:not(:has(input:checked)) .lid { opacity: 0.35; }
+
+  /* Bin photo */
+  .scan-bins {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 0 0 16px; padding: 12px;
+    border-radius: 12px; background: var(--raised);
+  }
+  .scan-btn {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 40px; padding: 0 16px;
+    border-radius: 10px; background: var(--action); color: var(--on-action);
+    font-weight: 500; cursor: pointer;
+    transition: transform 150ms var(--ease);
+  }
+  .scan-btn:active { transform: scale(0.98); }
+  .scan-btn:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .scan-btn input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .scan-btn svg { width: 18px; height: 18px; }
+  .scan-or { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+  .bin-report { margin: -4px 0 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 20px; }
+  .bin-report.ok { background: var(--ok); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+  .bin-report.warn { background: var(--warn); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+  .bin-report.busy { display: flex; align-items: center; gap: 12px; background: var(--raised); color: var(--ink-2); }
+  .bin-report.err { background: var(--err-bg); color: var(--err); }
+  .bin-report ul { margin: 8px 0 0; padding-left: 20px; }
+  .bin-report .btn { margin-top: 8px; }
+  .bin.found .bin-sub::after { content: " · seen in your photo"; color: var(--ok-ink); }
+
+  /* Signature: a bin lid */
+  .lid { display: block; width: 28px; height: 20px; color: var(--c); transition: opacity 150ms var(--ease); }
+
+  /* Photo */
+  .drop {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 220px;
+    padding: 24px;
+    border: 1.5px dashed var(--line-strong);
+    border-radius: 12px;
+    background: var(--bg);
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .drop:hover, .drop.dragging { border-color: var(--ink-3); background: var(--raised); }
+  .drop:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .drop input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .drop-copy { display: grid; justify-items: center; gap: 4px; max-width: 18rem; }
+  .drop-copy svg { width: 24px; height: 24px; color: var(--ink-2); margin-bottom: 8px; }
+  .drop-copy strong { font-weight: 500; }
+  .drop-copy span { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+  .fake-btn {
+    margin-top: 16px;
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 44px; padding: 0 20px;
+    border-radius: 10px;
+    background: var(--action); color: var(--on-action);
+    font-weight: 500;
+  }
+  .fake-btn svg { width: 18px; height: 18px; margin: 0; color: inherit; }
+
+  .drop.has-photo { border-style: solid; padding: 8px; min-height: 0; background: var(--raised); }
+  .drop.has-photo .drop-copy { display: none; }
+  #preview {
+    display: none; width: 100%; max-width: 100%; max-height: 320px;
+    object-fit: contain; border-radius: 6px;
+  }
+  .drop.has-photo #preview { display: block; }
+  .change { display: none; padding: 8px 0 4px; color: var(--ink-2); font-size: 13px; line-height: 18px; }
+  .drop.has-photo .change { display: block; }
+
+  .status {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 12px; padding: 12px 16px;
+    border-radius: 10px; background: var(--raised);
+    color: var(--ink-2); font-size: 14px; line-height: 20px;
+  }
+  .spinner {
+    width: 16px; height: 16px; flex: none; border-radius: 50%;
+    border: 2px solid var(--line-strong); border-top-color: var(--ink);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #error {
+    margin-top: 12px; padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--err-bg); color: var(--err);
+    font-size: 14px; line-height: 20px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 40px; margin-top: 12px; padding: 0 16px;
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    background: var(--surface); color: var(--ink);
+    font-weight: 500; cursor: pointer;
+    transition: background-color 150ms var(--ease), transform 150ms var(--ease);
+  }
+  .btn:hover { background: var(--raised); }
+  .btn:active { transform: scale(0.98); }
+
+  /* Result: the bin itself */
+  .result-wrap { margin-top: 4px; }
+  .bin-card { animation: rise 400ms var(--ease) both; }
+  .bin-card-lid {
+    position: relative;
+    height: 28px;
+    margin: 0 -4px;
+    border-radius: 10px 10px 4px 4px;
+    background: var(--c);
+  }
+  .bin-card-lid::after {
+    content: "";
+    position: absolute; left: 50%; top: 8px;
+    width: 48px; height: 6px; margin-left: -24px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.18);
+  }
+  .bin-card-body {
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: var(--bg);
+    padding: 20px;
+  }
+  .verdict-label { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 20px; }
+  .verdict { margin: 4px 0 12px; font-size: 32px; line-height: 36px; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
+  .fit {
+    display: flex; gap: 8px; align-items: flex-start;
+    margin: 0 0 16px; padding: 8px 12px;
+    border-radius: 8px; border: 1px solid var(--ok-line);
+    background: var(--ok); color: var(--ok-ink);
+    font-size: 14px; line-height: 20px;
+  }
+  .fit svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+  .bin-card.warn .fit { background: var(--warn); color: var(--warn-ink); border-color: var(--warn-line); }
+  .facts { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; }
+  .facts div { display: grid; grid-template-columns: 72px 1fr; gap: 12px; }
+  .facts dt { color: var(--ink-3); font-family: var(--mono); font-size: 12px; line-height: 22px; }
+  .facts dd { margin: 0; min-width: 0; }
+  .explain { margin: 0 0 12px; color: var(--ink-2); }
+  .tip {
+    margin: 0; padding: 12px;
+    border-radius: 8px; background: var(--raised);
+    font-size: 14px; line-height: 20px;
+  }
+  .tip b { font-weight: 500; }
+  .result-empty { margin: 0; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+  .disclaimer { margin: 12px 0 0; color: var(--ink-3); font-size: 13px; line-height: 18px; }
+
+  .engine { margin: 24px 0 0; color: var(--ink-3); font-family: var(--mono); font-size: 12px; line-height: 16px; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .bin-card { animation: none; }
+    .spinner { animation-duration: 2.4s; }
+  }
+
+  @media (min-width: 880px) {
+    body { padding-block: 48px 64px; padding-inline: 32px; }
+    .lede { font-size: 40px; line-height: 44px; letter-spacing: -0.02em; margin-bottom: 40px; }
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; gap: 24px; }
+    .col-right { display: grid; gap: 24px; }
+    .panel { padding: 24px; }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <div class="masthead">
+      <svg class="mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="4" y="5" width="20" height="5" rx="2" fill="currentColor"/>
+        <rect x="11" y="3" width="6" height="2" rx="1" fill="currentColor"/>
+        <path d="M6 12h16l-1.4 12.2a1 1 0 0 1-1 .8H8.4a1 1 0 0 1-1-.8z" fill="currentColor" opacity="0.35"/>
+      </svg>
+      <p class="wordmark">Which Bin?</p>
+    </div>
+    <h1 class="lede">Take a pic. <span>We’ll tell you which of your bins it goes in.</span></h1>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="bins-title">
+      <div class="panel-head"><span class="step">1</span><h2 id="bins-title">Your bins</h2></div>
+      <p class="hint">Take a pic of your bins and we’ll tick them for you, or tick them yourself. This device remembers them.</p>
+      <div class="scan-bins">
+        <label class="scan-btn">
+          <input type="file" id="binFile" accept="image/jpeg,image/png,image/webp,image/*" aria-label="Take a pic of your bins">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Take a pic of your bins
+        </label>
+        <span class="scan-or">Fit all of them in one shot, lids and labels showing</span>
+      </div>
+      <div class="bin-report" id="binReport" role="status" hidden></div>
+      <fieldset class="bins" id="bins" aria-labelledby="bins-title"></fieldset>
+    </section>
+
+    <div class="col-right">
+      <section class="panel" aria-labelledby="photo-title">
+        <div class="panel-head"><span class="step">2</span><h2 id="photo-title">Add a photo</h2></div>
+        <p class="hint">One item, filling most of the frame, in good light.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/*">
+          <span class="drop-copy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>
+            </svg>
+            <strong>Take or choose a photo</strong>
+            <span>A wrapper, a bottle, a banana peel. JPEG, PNG or WebP.</span>
+            <span class="fake-btn" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5"/><path d="M5 19h14"/></svg>
+              Choose photo
+            </span>
+          </span>
+          <img id="preview" alt="The item you photographed">
+          <span class="change">Tap to use a different photo</span>
+        </label>
+        <div class="status" id="status" role="status" hidden><span class="spinner" aria-hidden="true"></span><span>Looking at your photo</span></div>
+        <div id="error" role="alert" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="result-title" aria-live="polite">
+        <div class="panel-head"><span class="step">3</span><h2 id="result-title">Result</h2></div>
+        <div class="result-wrap">
+          <p class="result-empty" id="resultEmpty">Your answer shows up here after you add a photo.</p>
+          <div id="answer" hidden></div>
+          <p class="disclaimer" id="disclaimer" hidden>Rules differ between cities. Treat this as general guidance and check your council’s list if in doubt.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <p class="engine" id="engine"></p>
+</div>
+
+<script>
+  // Keep this prompt in sync with PROMPT in app.py.
+  const PROMPT = `You are a waste-sorting helper. Look at the attached photo and identify the single main item someone wants to throw away.
+Reply with ONLY JSON, no markdown:
+{"item":"short name","material":"what it is made of","ranked_bins":["best","next best"],"explanation":"one or two plain sentences","tip":"optional prep tip like rinse or remove cap, or empty string"}
+ranked_bins must use only these ids, best first, ending with "landfill" as the last resort: recycling, paper, glass, compost, landfill, dropoff. Exception: batteries, electronics and hazardous waste get ["dropoff"] only, never landfill, because they are unsafe in household bins.
+Bin meanings: recycling = mixed recycling (plastic bottles and tubs, metal cans, cardboard, cartons); paper = paper-only bin; glass = glass bottles and jars; compost = food scraps and food-soiled paper; landfill = general trash; dropoff = special drop-off (batteries, electronics, hazardous waste).
+Rules: clean paper/cardboard -> paper then recycling. Glass bottles and jars -> glass then recycling. Food-soiled paper -> compost then landfill. Candy/chip wrappers, plastic film and multi-layer foil wrappers are usually landfill. Batteries and electronics -> dropoff. If unsure, say so honestly in the explanation instead of guessing. If no trash item is visible, set item to "Nothing recognised" and ranked_bins to ["landfill"].`;
+
+  // Keep this prompt in sync with BINS_PROMPT in app.py.
+  const BINS_PROMPT = `You are helping someone set up a waste-sorting app. The attached photo shows the bins they have at home (wheelie bins, kitchen caddies, crates or boxes).
+List every bin you can see and say which type it is.
+Reply with ONLY JSON, no markdown:
+{"bins":[{"type":"bin id","looks_like":"short description, e.g. blue lid with a recycling sticker"}],"note":"one plain sentence about anything you were unsure of, or empty string"}
+type must be one of: recycling, paper, glass, compost, landfill, dropoff.
+recycling = mixed recycling (plastic, cans, cartons, cardboard); paper = paper-only bin; glass = glass bottles and jars; compost = food or garden waste; landfill = general trash; dropoff = a box or bag for batteries, electronics or hazardous waste.
+Go by labels, stickers, symbols and what is inside first. Lid colors differ between cities, so only use color when nothing else tells you, and say so in the note. If no bins are visible, return an empty bins list and explain in the note.`;
+
+  const ICONS = {
+    check: '<path d="m5 12 5 5 9-10"/>',
+    warn: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16.5h.01"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'
+  };
+  const icon = (name, width = 1.5) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const lid = () =>
+    '<svg class="lid" viewBox="0 0 28 20" aria-hidden="true"><rect x="1" y="4" width="26" height="7" rx="3" fill="currentColor"/><rect x="10" y="1" width="8" height="3" rx="1.5" fill="currentColor"/><path d="M4 12h20l-1.2 7H5.2z" fill="currentColor" opacity="0.45"/></svg>';
+
+  const BINS = [
+    { id: "recycling", label: "Recycling", sub: "Plastic, cans, cartons, cardboard" },
+    { id: "paper", label: "Paper-only bin", sub: "Clean paper and card" },
+    { id: "glass", label: "Glass bin", sub: "Bottles and jars" },
+    { id: "compost", label: "Compost", sub: "Food scraps" },
+    { id: "landfill", label: "General trash", sub: "Everything else" },
+    { id: "dropoff", label: "Special drop-off", sub: "Batteries, electronics, chemicals" }
+  ];
+  const binById = Object.fromEntries(BINS.map((b) => [b.id, b]));
+  const STORAGE_KEY = "which-bin-bins";
+  const DEFAULT_BINS = ["recycling", "landfill"];
+
+  const $ = (id) => document.getElementById(id);
+  const binsEl = $("bins"), fileInput = $("file"), drop = $("drop"), preview = $("preview");
+  const statusEl = $("status"), errorEl = $("error"), answerEl = $("answer"), engineEl = $("engine");
+  const emptyEl = $("resultEmpty"), disclaimerEl = $("disclaimer");
+
+  // ---------- which AI answers ----------
+  // Inside Claude (published artifact): the viewer's own Claude plan, no key needed.
+  // Served by app.py: the Flask backend, which calls Gemini with the server's key.
+  let engine = window.claude && window.claude.use ? "pending" : "server";
+  let sample = null;
+  const engineReady = (async () => {
+    if (engine === "server") return;
+    try {
+      sample = await window.claude.use("sample");
+      const limits = sample ? await sample.limits().catch(() => null) : null;
+      engine = limits && limits.images ? "claude" : "none";
+    } catch (e) {
+      engine = "none";
+    }
+  })();
+  engineReady.then(() => {
+    engineEl.textContent = engine === "claude" ? "Photos are checked by Claude, using your Claude plan"
+      : engine === "server" ? "Photos are checked by Google Gemini" : "";
+  });
+
+  // ---------- bins ----------
+  function loadBins() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (Array.isArray(raw) && raw.length) return new Set(raw.filter((id) => binById[id]));
+    } catch (e) {}
+    return new Set(DEFAULT_BINS);
+  }
+  let have = loadBins();
+
+  binsEl.innerHTML = BINS.map((b) => `
+    <label class="bin" style="--c: var(--${b.id})">
+      <input type="checkbox" id="bin-${b.id}" value="${b.id}" ${have.has(b.id) ? "checked" : ""}>
+      ${lid()}
+      <span class="bin-text"><span class="bin-name">${b.label}</span><span class="bin-sub">${b.sub}</span></span>
+      <span class="check">${icon("check", 2.5)}</span>
+    </label>`).join("");
+
+  binsEl.addEventListener("change", (e) => {
+    if (e.target.checked) have.add(e.target.value); else have.delete(e.target.value);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...have])); } catch (err) {}
+    if (lastResult) renderResult(lastResult, false); // instant update, no new AI call
+  });
+
+  // ---------- photo ----------
+  let photoBlob = null, previewUrl = null, lastResult = null, busy = false;
+
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("We couldn’t prepare that photo. Try another one."))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("We couldn’t open that image. Try a JPEG or PNG photo.")); };
+      img.src = url;
+    });
+  }
+
+  function showError(message, retry) {
+    errorEl.replaceChildren(document.createTextNode(message));
+    if (retry) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn"; b.textContent = "Try again";
+      b.addEventListener("click", identify);
+      errorEl.append(document.createElement("br"), b);
+    }
+    errorEl.hidden = false;
+  }
+  function hideError() { errorEl.hidden = true; errorEl.replaceChildren(); }
+
+  function clearResult() {
+    lastResult = null;
+    answerEl.hidden = true;
+    disclaimerEl.hidden = true;
+    emptyEl.hidden = false;
+  }
+
+  async function usePhoto(file) {
+    if (!file || busy) return;
+    hideError();
+    clearResult();
+    try {
+      photoBlob = await shrinkPhoto(file);
+    } catch (err) {
+      photoBlob = null;
+      drop.classList.remove("has-photo");
+      showError(err.message);
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(photoBlob);
+    preview.src = previewUrl;
+    drop.classList.add("has-photo");
+    identify();
+  }
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    usePhoto(file);
+  });
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("dragging"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("dragging")));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); usePhoto(e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+  // ---------- asking the AI ----------
+  const CLAUDE_ERRORS = {
+    not_granted: "This page needs your OK to use Claude. Reload and choose Allow to check photos.",
+    sampling_disabled: "Claude isn’t available on this account, so photos can’t be checked here.",
+    rate_limited: "Claude is busy or you’ve hit your usage limit. Wait a minute and try again.",
+    session_expired: "You’ve been signed out of Claude. Sign in again, then try again.",
+    image_rejected: "That photo couldn’t be read. Try a different JPEG or PNG.",
+    invalid_json: "The answer came back garbled. Try again.",
+    refused: "Claude couldn’t check that photo. Try a different picture of the item."
+  };
+
+  async function askClaude(blob, prompt) {
+    try {
+      return await sample.json(prompt, { images: [blob], modelTier: "quick" });
+    } catch (e) {
+      const retry = !["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "images_unavailable"].includes(e && e.code);
+      const err = new Error((e && CLAUDE_ERRORS[e.code]) || "Something went wrong reaching Claude. Try again.");
+      err.retry = retry;
+      throw err;
+    }
+  }
+
+  async function askServer(blob, path) {
+    const form = new FormData();
+    form.append("photo", blob, "item.jpg");
+    let resp;
+    try {
+      resp = await fetch(path, { method: "POST", body: form });
+    } catch (e) {
+      const err = new Error("We couldn’t reach the server. Check your connection and try again.");
+      err.retry = true;
+      throw err;
+    }
+    const payload = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(payload.error || "Something went wrong. Try again.");
+      err.retry = resp.status !== 400;
+      throw err;
+    }
+    return payload;
+  }
+
+  async function identify() {
+    if (!photoBlob || busy) return;
+    busy = true;
+    hideError();
+    statusEl.hidden = false;
+    try {
+      await engineReady;
+      if (engine === "none") {
+        throw new Error("Photo checking needs Claude. Open this page in the Claude app or on claude.ai while signed in.");
+      }
+      const raw = engine === "claude" ? await askClaude(photoBlob, PROMPT) : await askServer(photoBlob, "/api/identify");
+      lastResult = cleanResult(raw);
+      renderResult(lastResult, true);
+      answerEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (err) {
+      showError(err.message, err.retry);
+    } finally {
+      statusEl.hidden = true;
+      busy = false;
+    }
+  }
+
+  function cleanResult(raw) {
+    if (Array.isArray(raw)) raw = raw.find((r) => r && typeof r === "object") || {}; // some models wrap it in a list
+    raw = raw && typeof raw === "object" ? raw : {};
+    const ranked = [];
+    for (const id of Array.isArray(raw.ranked_bins) ? raw.ranked_bins : []) {
+      if (binById[id] && !ranked.includes(id)) ranked.push(id);
+    }
+    if (ranked[0] === "dropoff") ranked.splice(1); // hazardous: never fall back to a household bin
+    else if (!ranked.includes("landfill")) ranked.push("landfill");
+    const text = (v, n) => String(v == null ? "" : v).slice(0, n);
+    return {
+      item: text(raw.item || "Item", 80),
+      material: text(raw.material, 80),
+      ranked_bins: ranked,
+      explanation: text(raw.explanation, 400),
+      tip: text(raw.tip, 300)
+    };
+  }
+
+  // ---------- photo of the bins ----------
+  const binFile = $("binFile"), binReport = $("binReport");
+  let binBusy = false, binBlob = null;
+
+  function setBins(ids) {
+    have = new Set(ids);
+    for (const box of binsEl.querySelectorAll("input")) box.checked = have.has(box.value);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...have])); } catch (err) {}
+    if (lastResult) renderResult(lastResult, false);
+  }
+
+  function binMessage(kind, text) {
+    binReport.className = "bin-report " + kind;
+    binReport.replaceChildren();
+    if (kind === "busy") {
+      const sp = document.createElement("span"); sp.className = "spinner"; sp.setAttribute("aria-hidden", "true");
+      binReport.append(sp);
+    }
+    const p = document.createElement("span"); p.textContent = text;
+    binReport.append(p);
+    binReport.hidden = false;
+    return binReport;
+  }
+
+  function markFound(ids) {
+    for (const label of binsEl.querySelectorAll(".bin")) {
+      label.classList.toggle("found", ids.includes(label.querySelector("input").value));
+    }
+  }
+
+  async function scanBins() {
+    if (!binBlob || binBusy) return;
+    binBusy = true;
+    binMessage("busy", "Looking at your bins");
+    try {
+      await engineReady;
+      if (engine === "none") {
+        throw new Error("Photo checking needs Claude. Open this page in the Claude app or on claude.ai while signed in.");
+      }
+      const raw = engine === "claude" ? await askClaude(binBlob, BINS_PROMPT) : await askServer(binBlob, "/api/detect-bins");
+      if (Array.isArray(raw)) raw = { bins: raw }; // some models skip the wrapper object
+      const entries = raw && Array.isArray(raw.bins) ? raw.bins : [];
+      // The server sends ids plus a "seen" list; Claude sends [{type, looks_like}].
+      const seen = Array.isArray(raw && raw.seen) ? raw.seen
+        : entries.filter((e) => e && typeof e === "object").map((e) => ({ type: e.type, looks_like: e.looks_like }));
+      const ids = [];
+      for (const e of entries) {
+        const id = typeof e === "string" ? e : e && e.type;
+        if (binById[id] && !ids.includes(id)) ids.push(id);
+      }
+      const note = raw && raw.note ? String(raw.note).slice(0, 300) : "";
+
+      if (!ids.length) {
+        binMessage("warn", "We couldn’t spot any bins in that photo, so your list hasn’t changed. " + (note || "Try again with the lids and labels in view."));
+        markFound([]);
+        return;
+      }
+      setBins(ids);
+      markFound(ids);
+      const box = binMessage("ok", `Found ${ids.length} ${ids.length === 1 ? "bin" : "bins"} and ticked ${ids.length === 1 ? "it" : "them"} below. Fix anything we got wrong.`);
+      const list = document.createElement("ul");
+      for (const s of seen.slice(0, 8)) {
+        if (!binById[s.type]) continue;
+        const li = document.createElement("li");
+        li.textContent = s.looks_like ? `${s.looks_like}: ${binById[s.type].label}` : binById[s.type].label;
+        list.append(li);
+      }
+      if (list.children.length) box.append(list);
+      if (note) { const n = document.createElement("p"); n.style.margin = "8px 0 0"; n.textContent = note; box.append(n); }
+    } catch (err) {
+      const box = binMessage("err", err.message || "Something went wrong. Try again.");
+      if (err.retry) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn"; b.textContent = "Try again";
+        b.addEventListener("click", scanBins);
+        box.append(document.createElement("br"), b);
+      }
+    } finally {
+      binBusy = false;
+    }
+  }
+
+  binFile.addEventListener("change", async () => {
+    const file = binFile.files && binFile.files[0];
+    binFile.value = "";
+    if (!file || binBusy) return;
+    try {
+      binBlob = await shrinkPhoto(file);
+    } catch (err) {
+      binMessage("err", err.message);
+      return;
+    }
+    scanBins();
+  });
+
+  // ---------- result ----------
+  function renderResult(data, animate) {
+    const nothing = /^nothing recogni[sz]ed$/i.test(data.item.trim());
+    const best = data.ranked_bins[0];
+    const pick = data.ranked_bins.find((id) => have.has(id));
+    const name = (id) => binById[id].label;
+
+    let label, verdict, fitIcon, fit, lidColor;
+    if (nothing) {
+      label = "Try another photo"; verdict = "Nothing recognised"; fitIcon = "search";
+      fit = "Get closer so one item fills most of the frame, in good light.";
+      lidColor = "var(--line-strong)";
+    } else if (pick) {
+      label = "Put it in"; verdict = name(pick); fitIcon = "check";
+      fit = pick === best
+        ? "This is the right bin, and you have it."
+        : `Ideally it goes in ${name(best).toLowerCase()}, but you don’t have one, so use ${name(pick).toLowerCase()}.`;
+      lidColor = `var(--${pick})`;
+    } else {
+      label = "None of your bins fit"; verdict = `It belongs in ${name(best).toLowerCase()}`; fitIcon = "warn";
+      fit = best === "dropoff"
+        ? "Don’t put this in any household bin. Take it to a drop-off point, like a recycling center or a store with a battery or electronics collection box."
+        : "Tick that bin above if you have one, or find a drop-off point near you.";
+      lidColor = `var(--${best})`;
+    }
+
+    const warn = nothing || !pick;
+    answerEl.innerHTML = `
+      <div class="bin-card${warn ? " warn" : ""}" style="--c: ${lidColor}">
+        <div class="bin-card-lid" aria-hidden="true"></div>
+        <div class="bin-card-body">
+          <p class="verdict-label"></p>
+          <p class="verdict"></p>
+          <p class="fit">${icon(fitIcon)}<span></span></p>
+          <dl class="facts"></dl>
+          <p class="explain"></p>
+          <p class="tip"><b>Before you toss it:</b> <span></span></p>
+        </div>
+      </div>`;
+    const card = answerEl.firstElementChild;
+    if (!animate) card.style.animation = "none";
+    card.querySelector(".verdict-label").textContent = label;
+    card.querySelector(".verdict").textContent = verdict;
+    card.querySelector(".fit span").textContent = fit;
+
+    const facts = card.querySelector(".facts");
+    const rows = nothing ? [] : [["Item", data.item], ["Material", data.material]].filter(([, v]) => v);
+    for (const [k, v] of rows) {
+      const row = document.createElement("div");
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      row.append(dt, dd);
+      facts.append(row);
+    }
+    facts.hidden = !rows.length;
+
+    const explain = card.querySelector(".explain");
+    explain.textContent = data.explanation;
+    explain.hidden = !data.explanation;
+    const tip = card.querySelector(".tip");
+    tip.querySelector("span").textContent = data.tip;
+    tip.hidden = !data.tip;
+
+    emptyEl.hidden = true;
+    answerEl.hidden = false;
+    disclaimerEl.hidden = nothing;
+  }
+</script>
