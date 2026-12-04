@@ -709,10 +709,15 @@ Go by labels, stickers, symbols and what is inside first. Lid colors differ betw
       markFound(ids);
       const box = binMessage("ok", `Found ${ids.length} ${ids.length === 1 ? "bin" : "bins"} and ticked ${ids.length === 1 ? "it" : "them"} below. Fix anything we got wrong.`);
       const list = document.createElement("ul");
-      for (const s of seen.slice(0, 8)) {
+      const counts = new Map(); // group identical bins: "4 × blue wheelie bin: Recycling"
+      for (const s of seen) {
         if (!binById[s.type]) continue;
+        const line = s.looks_like ? `${s.looks_like}: ${binById[s.type].label}` : binById[s.type].label;
+        counts.set(line, (counts.get(line) || 0) + 1);
+      }
+      for (const [line, n] of [...counts].slice(0, 8)) {
         const li = document.createElement("li");
-        li.textContent = s.looks_like ? `${s.looks_like}: ${binById[s.type].label}` : binById[s.type].label;
+        li.textContent = n > 1 ? `${n} × ${line}` : line;
         list.append(li);
       }
       if (list.children.length) box.append(list);
